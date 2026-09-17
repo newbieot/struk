@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>POS Thermal Engine Sandbox | PosNew Hub</title>
+    <title>Struk Studio — Buat & Cetak Struk Thermal</title>
     <script src="https://unpkg.com/lucide@latest"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
     
@@ -300,6 +300,7 @@
             #receipt { box-shadow: none !important; display: block !important; }
         }
     </style>
+    <link rel="stylesheet" href="app.css">
 </head>
 <body>
 
@@ -762,7 +763,7 @@
     </div>
 
     <script>
-        lucide.createIcons();
+        window.lucide?.createIcons();
         
         let currentTab = 'restaurant';
         let currencySymbol = 'Rp ';
@@ -978,12 +979,15 @@
         }
 
         function switchTab(target) {
+            studio.leaveMega();
             currentTab = target;
             
             currencySymbol = (target === 'singtrade') ? '$ ' : 'Rp ';
             
             document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
-            event.target.classList.add('active');
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.category === target);
+            });
 
             document.querySelectorAll('.category-fields').forEach(f => f.classList.remove('active'));
             document.getElementById(`fields-${target}`).classList.add('active');
@@ -1006,7 +1010,8 @@
             
             // FUNGSI RESTORE CART DARI LOCAL STORAGE
             let itemsToLoad = sectorData[target].defaultItems;
-            const savedCart = localStorage.getItem(`posnew_cart_${target}`);
+            let savedCart = null;
+            try { savedCart = localStorage.getItem(`posnew_cart_${target}`); } catch (error) { /* Storage may be unavailable. */ }
             if (savedCart) {
                 try {
                     const parsedCart = JSON.parse(savedCart);
@@ -1031,7 +1036,7 @@
                 container.appendChild(row);
             });
             
-            lucide.createIcons(); 
+            window.lucide?.createIcons();
 
             const apotekBlock = document.querySelector('.apotek-meta-block');
             if (target === 'apotek') apotekBlock.style.display = 'block';
@@ -1045,6 +1050,11 @@
         }
 
         function handleTemplateChange() {
+            if (document.getElementById('templateSelect').value === 'tpl-mega') {
+                studio.enterMega();
+                return;
+            }
+            studio.leaveMega();
             const selectVal = document.getElementById('templateSelect').value;
             document.getElementById('footerMessage').value = sectorData[currentTab].footers[selectVal] || "";
             updatePreview();
@@ -1092,7 +1102,7 @@
                 <button class="btn btn-danger" onclick="removeItem(this)"><i data-lucide="trash-2" style="width: 14px; height: 14px;"></i></button>
             `;
             container.appendChild(row);
-            lucide.createIcons();
+            window.lucide?.createIcons();
             updatePreview();
         }
 
@@ -1125,7 +1135,10 @@
                     price: row.querySelector('.price').value
                 });
             });
-            localStorage.setItem(`posnew_cart_${currentTab}`, JSON.stringify(cartData));
+            try {
+                const key = studio.isMega() ? 'posnew_cart_stationary_mega' : `posnew_cart_${currentTab}`;
+                localStorage.setItem(key, JSON.stringify(cartData));
+            } catch (error) { /* Receipt editing still works when browser storage is unavailable. */ }
         }
 
         document.getElementById('logoInput').addEventListener('change', function(event) {
@@ -1235,7 +1248,7 @@
             }
 
             document.getElementById('prevName').innerText = currentTitle || 'NAMA TOKO';
-            document.getElementById('prevAddress').innerHTML = currentAddress.replace(/\n/g, '<br>');
+            document.getElementById('prevAddress').textContent = currentAddress;
             document.getElementById('prevFooter').innerText = document.getElementById('footerMessage').value;
             
             // Render specific fields for TPL-13
@@ -1286,7 +1299,7 @@
 
             itemRows.forEach(row => {
                 const qty = parseInt(row.querySelector('.qty').value) || 0;
-                const name = row.querySelector('.name').value || '';
+                const name = safeReceiptText(row.querySelector('.name').value || '');
                 const price = parseFloat(row.querySelector('.price').value) || 0;
                 const subtotal = qty * price;
                 
@@ -1375,6 +1388,8 @@
             document.getElementById('prevMachine13').innerText = Math.floor(1000 + Math.random() * 9000);
             document.getElementById('prevReg13').innerText = Math.floor(10 + Math.random() * 90).toString().padStart(4, '0');
 
+            studio.sync();
+
             // SIMPAN PERUBAHAN KE LOCAL STORAGE SAAT PREVIEW UPDATE
             saveCartToStorage();
         }
@@ -1395,5 +1410,6 @@
             updatePreview();
         };
     </script>
+    <script src="app.js"></script>
 </body>
 </html>

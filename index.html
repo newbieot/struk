@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Generator Struk Thermal Multi-Toko PRO</title>
+    <title>Struk Studio — Buat & Cetak Struk Thermal</title>
     <style>
         /* === TAMPILAN UI WEBSITE (TIDAK TERCETAK) === */
         :root { 
@@ -155,6 +155,7 @@
             #receipt { box-shadow: none !important; display: block !important; }
         }
     </style>
+    <link rel="stylesheet" href="app.css">
 </head>
 <body>
 
@@ -625,12 +626,15 @@ www.betelbox.tours.com
         }
 
         function switchTab(target) {
+            studio.leaveMega();
             currentTab = target;
             
             currencySymbol = (target === 'singtrade') ? '$ ' : 'Rp ';
             
             document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
-            event.target.classList.add('active');
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.category === target);
+            });
 
             document.querySelectorAll('.category-fields').forEach(f => f.classList.remove('active'));
             document.getElementById(`fields-${target}`).classList.add('active');
@@ -663,6 +667,11 @@ www.betelbox.tours.com
         }
 
         function handleTemplateChange() {
+            if (document.getElementById('templateSelect').value === 'tpl-mega') {
+                studio.enterMega();
+                return;
+            }
+            studio.leaveMega();
             const selectVal = document.getElementById('templateSelect').value;
             document.getElementById('footerMessage').value = sectorData[currentTab].footers[selectVal] || "";
             updatePreview();
@@ -808,7 +817,7 @@ www.betelbox.tours.com
             }
 
             document.getElementById('prevName').innerText = currentTitle || 'NAMA TOKO';
-            document.getElementById('prevAddress').innerHTML = currentAddress.replace(/\n/g, '<br>');
+            document.getElementById('prevAddress').textContent = currentAddress;
             document.getElementById('prevFooter').innerText = document.getElementById('footerMessage').value;
 
             document.querySelectorAll('.cashierNameField').forEach(el => el.innerText = currentCashier);
@@ -842,7 +851,7 @@ www.betelbox.tours.com
 
             itemRows.forEach(row => {
                 const qty = parseInt(row.querySelector('.qty').value) || 0;
-                const name = row.querySelector('.name').value || '';
+                const name = safeReceiptText(row.querySelector('.name').value || '');
                 const price = parseFloat(row.querySelector('.price').value) || 0;
                 const subtotal = qty * price;
                 
@@ -900,6 +909,7 @@ www.betelbox.tours.com
             document.getElementById('prevQtyNo12').innerText = totalQty12 + " NO";
             document.getElementById('prevTotal12_large').innerText = "$" + formatCurrency(total);
             document.getElementById('prevTotal12_small').innerText = "$" + formatCurrency(total);
+            studio.sync();
         }
 
         window.onload = function() {
@@ -919,5 +929,6 @@ www.betelbox.tours.com
             updatePreview();
         };
     </script>
+    <script src="app.js"></script>
 </body>
 </html>
