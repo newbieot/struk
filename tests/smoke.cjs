@@ -133,6 +133,80 @@ const root = path.resolve(__dirname, '..');
         await page.reload();
         await page.locator('[data-category="stationary"]').click();
         assert.deepEqual((await page.locator('.item-row .name').evaluateAll(inputs => inputs.map(input => input.value))).sort(), beforeShuffle);
+
+        // Toko Fit Solution (80x80mm Blueprint Lite) with 2 Memories, editable date/time, and payment methods.
+        await page.locator('#fitFeature').click();
+        assert.equal(await page.locator('#receipt').getAttribute('class'), 'tpl-fit');
+        assert.equal(await page.locator('#fitReceipt').isVisible(), true);
+        assert.equal(await page.locator('#uiGrandTotal').textContent(), 'Rp 1.482.000');
+        const mem1Text = await page.locator('#fitReceipt').textContent();
+        assert.match(mem1Text, /toko fit solution/);
+        assert.match(mem1Text, /261210\u00a600284/);
+        assert.match(mem1Text, /10 Des 2026, 15\.33/);
+        assert.match(mem1Text, /HR STRUK THERMAL/);
+        assert.match(mem1Text, /BP-LITE80L 80mm/);
+        assert.match(mem1Text, /Jumlah Item :2/);
+        assert.match(mem1Text, /Jumlah Kuantitas :51/);
+        assert.match(mem1Text, /Grand Total : Rp1\.482\.000/);
+        assert.match(mem1Text, /Tunai :Rp1\.500\.000/);
+        assert.match(mem1Text, /Kembali :Rp18\.000/);
+        assert.match(mem1Text, /0813 1678 1678/);
+        assert.match(mem1Text, /www\.batamit\.id/);
+        assert.doesNotMatch(mem1Text, /14\/12|21\/12/);
+
+        // 80mm Blueprint Lite print dimensions (80mm paper, 72mm printable receipt).
+        await page.emulateMedia({ media: 'print' });
+        const fitPrintW = await page.locator('#receipt').evaluate(node => node.getBoundingClientRect().width);
+        const fitBodyW = await page.evaluate(() => document.body.getBoundingClientRect().width);
+        assert.ok(Math.abs(fitPrintW - 72 * 96 / 25.4) < 1, `Expected 72mm print width, got ${fitPrintW}`);
+        assert.ok(Math.abs(fitBodyW - 80 * 96 / 25.4) < 1, `Expected 80mm page width, got ${fitBodyW}`);
+        await page.emulateMedia({ media: 'screen' });
+
+        // Switch to Memori 2 (1 item, 50 qty, Qris BCA without Kembali).
+        await page.locator('label[for="fitMemory2"]').click();
+        assert.equal(await page.locator('#uiGrandTotal').textContent(), 'Rp 575.000');
+        const mem2Text = await page.locator('#fitReceipt').textContent();
+        assert.match(mem2Text, /261218\u00a600478/);
+        assert.match(mem2Text, /18 Des 2026, 15\.22/);
+        assert.match(mem2Text, /Jumlah Item :1/);
+        assert.match(mem2Text, /Jumlah Kuantitas :50/);
+        assert.match(mem2Text, /Qris BCA :Rp575\.000/);
+        assert.doesNotMatch(mem2Text, /Kembali :/);
+        assert.equal(await page.locator('#fitCashNote').isHidden(), true);
+
+        // Edit date/time and payment method (cash + custom) and test saving/resetting memory.
+        await page.locator('#transactionDate').fill('2026-12-29T10:30');
+        assert.match(await page.locator('#fitReceipt').textContent(), /29 Des 2026, 10\.30/);
+        assert.match(await page.locator('#fitReceipt').textContent(), /261229\u00a600478/);
+        await page.locator('#fitPaymentSelect').selectOption('Tunai');
+        await page.locator('#fitCashReceived').fill('600000');
+        assert.match(await page.locator('#fitReceipt').textContent(), /Tunai :Rp600\.000/);
+        assert.match(await page.locator('#fitReceipt').textContent(), /Kembali :Rp25\.000/);
+        await page.locator('#fitPaymentSelect').selectOption('custom');
+        await page.locator('#fitPaymentCustom').fill('<b>Transfer Mandiri</b>');
+        assert.equal(await page.locator('#fitReceipt b').count(), 0);
+        assert.match(await page.locator('#fitReceipt').textContent(), /<b>Transfer Mandiri<\/b> :Rp575\.000/);
+        await page.locator('#fitSaveMemory').click();
+        await page.reload();
+        await page.locator('#fitFeature').click();
+        assert.match(await page.locator('#fitReceipt').textContent(), /29 Des 2026, 10\.30/);
+        await page.locator('#fitResetMemory').click();
+        assert.match(await page.locator('#fitReceipt').textContent(), /18 Des 2026, 15\.22/);
+        assert.match(await page.locator('#fitReceipt').textContent(), /Qris BCA :Rp575\.000/);
+
+        for (const width of [1440, 1024, 768, 390, 320]) {
+          await page.setViewportSize({ width, height: 900 });
+          assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `beta tpl-fit overflow at ${width}`);
+        }
+        await page.setViewportSize({ width: 1440, height: 1100 });
+
+        // Leave Toko Fit Solution cleanly and test manual 80mm paper selection on standard templates.
+        await page.locator('[data-category="stationary"]').click();
+        assert.equal(await page.locator('#fitReceipt').isVisible(), false);
+        await page.locator('label[for="paper80"]').click();
+        assert.equal(await page.locator('#inputWidth').inputValue(), '72');
+        await page.locator('label[for="paper58"]').click();
+        assert.equal(await page.locator('#inputWidth').inputValue(), '48');
       }
       // Clearing the cart gives a usable empty state and a zero total.
       while (await page.locator('.item-row').count()) await page.locator('.item-row').last().getByRole('button').click();

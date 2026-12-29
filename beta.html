@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Struk Studio — Buat & Cetak Struk Thermal</title>
     <script src="https://unpkg.com/lucide@latest"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Courier+Prime:wght@400;700&family=M+PLUS+1+Code:wght@400;500&display=swap" rel="stylesheet">
     
     <style>
         /* === POSNEW.COM THEME VARIABLES === */
@@ -289,13 +289,13 @@
 
         /* === ATURAN KRUSIAL PRINT === */
         @media print {
-            @page { margin: 0 !important; size: 58mm auto !important; }
+            /* @page size is managed dynamically for 58mm / 80mm paper */
             html, body { 
                 margin: 0 !important; padding: 0 !important; background: #fff !important; 
-                width: 58mm !important; max-height: 100% !important; overflow: hidden !important; display: block !important;
+                width: var(--paper-width, 58mm) !important; max-height: 100% !important; overflow: hidden !important; display: block !important;
             }
             .panel:not(#print-panel), .btn-print, .no-print, .tabs { display: none !important; }
-            #print-panel { margin: 0 !important; padding: 0 !important; width: 58mm !important; box-shadow: none !important; background: transparent !important; display: block !important; border: none !important;}
+            #print-panel { margin: 0 !important; padding: 0 !important; width: var(--paper-width, 58mm) !important; box-shadow: none !important; background: transparent !important; display: block !important; border: none !important;}
             .preview-wrapper { display: block !important; padding: 0 !important; margin: 0 !important; background: transparent !important; box-shadow: none !important; border: none !important;}
             #receipt { box-shadow: none !important; display: block !important; }
         }
@@ -370,7 +370,7 @@
             
             <div class="slider-row">
                 <label>Paper Width Scope <span id="valWidth" class="slider-val">48 mm</span></label>
-                <input type="range" id="inputWidth" min="40" max="58" value="48" oninput="updatePreview()">
+                <input type="range" id="inputWidth" min="40" max="80" value="48" oninput="updatePreview()">
             </div>
 
             <div class="slider-row" style="border-top: 1px dashed var(--card-border); padding-top: 10px; margin-top: 10px;">
@@ -955,6 +955,7 @@
 
         function manualReceiptNo() {
             const manualVal = document.getElementById('customReceiptNo').value;
+            if (studio.isFit?.()) { currentReceiptNo = manualVal; updatePreview(); return; }
             if (manualVal.trim() !== '') {
                 currentReceiptNo = manualVal;
             } else {
@@ -964,11 +965,13 @@
         }
 
         function refreshReceiptNo() {
+            if (studio.isFit?.()) { studio.refreshFitReceiptNo(); return; }
             generateNewReceiptNo();
             updatePreview();
         }
 
         function refreshCashier() {
+            if (studio.isFit?.()) { studio.refreshFitCashier(); return; }
             const pool = sectorData[currentTab];
             let newCashier;
             do {
@@ -979,6 +982,7 @@
         }
 
         function switchTab(target) {
+            studio.leaveFit?.();
             studio.leaveMega();
             currentTab = target;
             
@@ -1050,11 +1054,19 @@
         }
 
         function handleTemplateChange() {
-            if (document.getElementById('templateSelect').value === 'tpl-mega') {
+            const selectedTpl = document.getElementById('templateSelect').value;
+            if (selectedTpl === 'tpl-mega') {
+                studio.leaveFit?.();
                 studio.enterMega();
                 return;
             }
+            if (selectedTpl === 'tpl-fit') {
+                studio.leaveMega();
+                studio.enterFit?.();
+                return;
+            }
             studio.leaveMega();
+            studio.leaveFit?.();
             const selectVal = document.getElementById('templateSelect').value;
             document.getElementById('footerMessage').value = sectorData[currentTab].footers[selectVal] || "";
             updatePreview();
@@ -1126,6 +1138,7 @@
 
         // FUNGSI AUTO-SAVE CART KE LOCAL STORAGE
         function saveCartToStorage() {
+            if (studio.isFit?.()) return;
             const itemRows = document.querySelectorAll('.item-row');
             const cartData = [];
             itemRows.forEach(row => {
